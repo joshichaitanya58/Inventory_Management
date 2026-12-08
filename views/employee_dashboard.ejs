@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-body">
+    <div class="mobile-topbar">
+        <div class="logo" style="font-size:18px;"><i class="fa-solid fa-file-invoice-dollar text-blue"></i> AutoBill</div>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo"><i class="fa-solid fa-file-invoice-dollar"></i> AutoBill</div>
+            <nav>
+                <a href="/employee/dashboard" class="active"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+                <a href="/employee/create-order"><i class="fa-solid fa-plus"></i> Create Bill</a>
+                <form action="/logout" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="sidebar-link" type="submit"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                </form>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <h1>Employee Dashboard</h1>
+                    <p class="muted-text"><%= employee.business_name %></p>
+                </div>
+                <div class="user-pill"><strong><%= employee.full_name %></strong> (<%= employee.employee_code %>)</div>
+            </header>
+
+            <section class="stats-grid">
+                <div class="stat-card"><i class="fa-solid fa-receipt"></i><h3><%= stats.totalOrders %></h3><p>Total Completed Bills</p></div>
+                <div class="stat-card"><i class="fa-solid fa-calendar-day"></i><h3><%= stats.todayOrders %></h3><p>Today's Bills</p></div>
+                <div class="stat-card"><i class="fa-solid fa-indian-rupee-sign"></i><h3>₹<%= stats.totalSales %></h3><p>Total Sales</p></div>
+            </section>
+
+            <section class="card">
+                <h2><i class="fa-solid fa-clock-rotate-left"></i> Recent Bills</h2>
+                <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+                    <a href="/employee/create-order" class="btn-primary"><i class="fa-solid fa-plus"></i> Create New Bill</a>
+                    <form method="GET" action="/employee/dashboard" style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <input type="text" name="search" value="<%= search || '' %>" placeholder="Search Order / Customer" style="padding:9px 12px; border:1px solid #d1d5db; border-radius:8px;">
+                        <button type="submit" class="btn-primary btn-secondary"><i class="fa-solid fa-search"></i></button>
+                    </form>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Order Code</th><th>Customer</th><th>Amount</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+                        <tbody>
+                            <% if (!recentOrders.length) { %>
+                                <tr><td colspan="6">No orders found.</td></tr>
+                            <% } %>
+                            <% recentOrders.forEach(o => { %>
+                            <tr>
+                                <td><%= o.order_code %></td>
+                                <td><%= o.customer_name %></td>
+                                <td>₹<%= (Number(o.total_amount) + Number(o.total_gst)).toFixed(2) %></td>
+                                <td><span class="badge badge-<%= o.status %>"><%= o.status %></span></td>
+                                <td><%= new Date(o.created_at).toLocaleString() %></td>
+                                <td><a href="/employee/bill/<%= o.id %>" class="btn-sm btn-primary"><i class="fa-solid fa-eye"></i> View Bill</a></td>
+                            </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+    <script src="/js/ui.js"></script>
+</body>
+</html>

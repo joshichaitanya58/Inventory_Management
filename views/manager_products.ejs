@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-body">
+    <div class="mobile-topbar">
+        <div class="logo" style="font-size:18px;"><i class="fa-solid fa-file-invoice-dollar text-blue"></i> AutoBill</div>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo"><i class="fa-solid fa-file-invoice-dollar"></i> AutoBill</div>
+            <nav>
+                <% if (user.role === 'inventory') { %>
+                    <a href="/inventory/dashboard"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+                    <a href="/manager/products" class="active"><i class="fa-solid fa-box"></i> Manage Stock</a>
+                <% } else { %>
+                    <a href="/manager/dashboard"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+                    <a href="/manager/orders"><i class="fa-solid fa-receipt"></i> Orders</a>
+                    <a href="/manager/reports"><i class="fa-solid fa-chart-line"></i> Reports</a>
+                    <a href="/manager/products" class="active"><i class="fa-solid fa-box"></i> Products &amp; Stock</a>
+                    <a href="/manager/business-info"><i class="fa-solid fa-store"></i> Business Info</a>
+                <% } %>
+                <form action="/logout" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="sidebar-link" type="submit"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                </form>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="topbar">
+                <h1>Product &amp; Stock Management</h1>
+                <div class="user-pill"><strong><%= user.username %></strong> (<%= user.role %>)</div>
+            </header>
+
+            <% if (message) { %>
+                <div class="alert <%= messageType === 'error' ? 'alert-danger' : '' %>" role="alert">
+                    <span><%= message %></span>
+                    <button type="button" class="alert-close" aria-label="Dismiss">&times;</button>
+                </div>
+            <% } %>
+
+            <section class="card">
+                <h2><i class="fa-solid fa-plus-circle"></i> Add New Product</h2>
+                <form action="/manager/products/add" method="POST" class="grid-form">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="text" name="name" placeholder="Product Name" maxlength="150" required>
+                    <input type="number" step="0.01" min="0" max="99999999.99" name="price" placeholder="Price (₹)" required>
+                    <input type="number" step="0.01" min="0" max="100" name="gst_percent" placeholder="GST (%)" value="0">
+                    <input type="number" min="0" max="100000000" name="stock_quantity" placeholder="Stock Quantity" required>
+                    <button type="submit" class="btn-primary"><i class="fa-solid fa-plus"></i> Add Product</button>
+                </form>
+            </section>
+
+            <section class="card">
+                <h2><i class="fa-solid fa-boxes-stacked"></i> Current Stock (<%= products.length %>)</h2>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Name</th><th>Price</th><th>GST</th><th>Stock</th><th>Update Stock</th><th>Delete</th></tr></thead>
+                        <tbody>
+                            <% products.forEach(p => { %>
+                            <tr>
+                                <td><%= p.name %></td>
+                                <td>₹<%= Number(p.price).toFixed(2) %></td>
+                                <td><%= p.gst_percent %>%</td>
+                                <td><span class="badge <%= p.stock_quantity <= 2 ? 'badge-inactive' : 'badge-active' %>"><%= p.stock_quantity %></span></td>
+                                <td>
+                                    <form action="/manager/products/update/<%= p.id %>" method="POST" style="display:flex; gap:6px; align-items:center;">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <input type="number" min="0" max="100000000" name="stock_quantity" value="<%= p.stock_quantity %>" style="width:85px; padding:6px; border:1px solid #d1d5db; border-radius:6px;">
+                                        <button type="submit" class="btn-sm btn-primary">Update</button>
+                                    </form>
+                                </td>
+                                <td>
+                                    <form action="/manager/products/delete/<%= p.id %>" method="POST" style="display:inline;" onsubmit="return confirm('Delete this product?');">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <button type="submit" class="btn-sm btn-danger"><i class="fa-solid fa-trash"></i></button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <% }); %>
+                            <% if (!products.length) { %><tr><td colspan="6">No products added yet.</td></tr><% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+    <script src="/js/ui.js"></script>
+</body>
+</html>

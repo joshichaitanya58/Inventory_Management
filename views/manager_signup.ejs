@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-box">
+            <h2><i class="fa-solid fa-store text-blue"></i> Create Manager Account</h2>
+            <% if (error) { %><div class="error-msg" role="alert"><%= error %></div><% } %>
+            <form action="/manager/signup" method="POST">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <div class="input-group">
+                    <label for="username">Username (3-50 chars)</label>
+                    <input id="username" type="text" name="username" minlength="3" maxlength="50" autocomplete="username" placeholder="Choose a username" required>
+                </div>
+                <div class="input-group">
+                    <label for="password">Password (min 8 characters)</label>
+                    <div class="password-wrap">
+                        <input id="password" type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" placeholder="Minimum 8 characters" required>
+                        <button type="button" class="password-toggle" data-toggle-password="password" aria-label="Toggle password visibility">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label for="confirm_password">Confirm Password</label>
+                    <div class="password-wrap">
+                        <input id="confirm_password" type="password" name="confirm_password" minlength="8" maxlength="72" autocomplete="new-password" placeholder="Re-enter password" required>
+                        <button type="button" class="password-toggle" data-toggle-password="confirm_password" aria-label="Toggle confirm password visibility">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="main-btn" style="width:100%;">
+                    <i class="fa-solid fa-user-plus"></i> Sign Up
+                </button>
+            </form>
+            <p style="text-align: center; margin-top: 16px; font-size: 14px;">
+                Already registered? <a href="/login" style="color: #2563EB; text-decoration: none; font-weight: 500;">Back to Login</a>
+            </p>
+        </div>
+    </div>
+    <script src="/js/ui.js"></script>
+</body>
+</html>

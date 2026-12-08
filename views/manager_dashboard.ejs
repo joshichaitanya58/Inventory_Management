@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-body">
+    <div class="mobile-topbar">
+        <div class="logo" style="font-size:18px;"><i class="fa-solid fa-file-invoice-dollar text-blue"></i> AutoBill</div>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo"><i class="fa-solid fa-file-invoice-dollar"></i> AutoBill</div>
+            <nav>
+                <a href="/manager/dashboard" class="active"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+                <a href="/manager/orders"><i class="fa-solid fa-receipt"></i> Orders</a>
+                <a href="/manager/reports"><i class="fa-solid fa-chart-line"></i> Reports</a>
+                <% if (user.role === 'manager') { %>
+                    <a href="/manager/products"><i class="fa-solid fa-box"></i> Products &amp; Stock</a>
+                    <a href="/manager/business-info"><i class="fa-solid fa-store"></i> Business Info</a>
+                <% } %>
+                <form action="/logout" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="sidebar-link" type="submit"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                </form>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="topbar">
+                <h1>Manager Dashboard</h1>
+                <div class="user-pill">Welcome, <strong><%= user.username %></strong> (<%= user.role %>)</div>
+            </header>
+
+            <% if (message) { %>
+                <div class="alert <%= messageType === 'error' ? 'alert-danger' : '' %>" role="alert">
+                    <span><%= message %></span>
+                    <button type="button" class="alert-close" aria-label="Dismiss">&times;</button>
+                </div>
+            <% } %>
+
+            <section class="stats-grid">
+                <div class="stat-card"><i class="fa-solid fa-users"></i><h3><%= stats.totalEmployees %></h3><p>Total Employees</p></div>
+                <div class="stat-card"><i class="fa-solid fa-receipt"></i><h3><%= stats.totalOrders %></h3><p>Completed Orders</p></div>
+                <div class="stat-card"><i class="fa-solid fa-calendar-day"></i><h3><%= stats.todayOrders %></h3><p>Today's Orders</p></div>
+                <div class="stat-card"><i class="fa-solid fa-indian-rupee-sign"></i><h3>₹<%= stats.totalSales %></h3><p>Total Sales</p></div>
+            </section>
+
+            <% if (user.role === 'manager') { %>
+                <% if (!inventoryMgr) { %>
+                    <section class="card">
+                        <h2><i class="fa-solid fa-warehouse"></i> Add Inventory Manager</h2>
+                        <p class="muted-text" style="margin-bottom: 15px;">The Inventory Manager can manage products and stock for your store.</p>
+                        <form action="/manager/add-inventory-manager" method="POST" class="grid-form">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="text" name="username" placeholder="Username (3-50 chars)" minlength="3" maxlength="50" required>
+                            <input type="password" name="password" placeholder="Password (min 8 chars)" minlength="8" maxlength="72" required>
+                            <button type="submit" class="btn-primary"><i class="fa-solid fa-user-shield"></i> Create Inventory Manager</button>
+                        </form>
+                    </section>
+                <% } else { %>
+                    <section class="card">
+                        <h2><i class="fa-solid fa-warehouse"></i> Inventory Manager</h2>
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                            <div>
+                                Username: <strong><%= inventoryMgr.username %></strong>
+                                <span class="badge badge-<%= inventoryMgr.account_status %>" style="margin-left:8px;"><%= inventoryMgr.account_status %></span>
+                            </div>
+                            <form action="/manager/toggle-inventory/<%= inventoryMgr.id %>" method="POST" style="display:inline;">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                <button type="submit" class="btn-sm <%= inventoryMgr.account_status === 'active' ? 'btn-danger' : 'btn-success' %>">
+                                    <%= inventoryMgr.account_status === 'active' ? 'Deactivate' : 'Activate' %>
+                                </button>
+                            </form>
+                        </div>
+                    </section>
+                <% } %>
+
+                <section class="card">
+                    <h2><i class="fa-solid fa-user-plus"></i> Add Employee</h2>
+                    <form action="/manager/add-employee" method="POST" class="grid-form">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="text" name="full_name" placeholder="Full Name" maxlength="100" required>
+                        <input type="tel" name="mobile" placeholder="Mobile Number" maxlength="15" required>
+                        <input type="text" name="username" placeholder="Username (3-50 chars)" minlength="3" maxlength="50" required>
+                        <input type="password" name="password" placeholder="Password (min 8 chars)" minlength="8" maxlength="72" required>
+                        <input type="text" name="address" placeholder="Address (optional)">
+                        <input type="date" name="joining_date" required>
+                        <button type="submit" class="btn-primary"><i class="fa-solid fa-plus"></i> Add Employee</button>
+                    </form>
+                </section>
+            <% } %>
+
+            <section class="card">
+                <h2><i class="fa-solid fa-users"></i> All Employees</h2>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Employee ID</th><th>Name</th><th>Mobile</th><th>Status</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody>
+                            <% employees.forEach(e => { %>
+                            <tr>
+                                <td><a href="/manager/employee/<%= e.id %>"><%= e.employee_code %></a></td>
+                                <td><a href="/manager/employee/<%= e.id %>"><%= e.full_name %></a></td>
+                                <td><%= e.mobile %></td>
+                                <td><span class="badge badge-<%= e.account_status %>"><%= e.account_status %></span></td>
+                                <td>
+                                    <form action="/manager/toggle-employee/<%= e.user_id %>" method="POST" style="display:inline;">
+                                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                        <button class="btn-sm <%= e.account_status === 'active' ? 'btn-danger' : 'btn-success' %>" type="submit">
+                                            <%= e.account_status === 'active' ? 'Deactivate' : 'Activate' %>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <% }); %>
+                            <% if (!employees.length) { %>
+                                <tr><td colspan="5">No employees found.</td></tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2><i class="fa-solid fa-clock-rotate-left"></i> Recent Orders</h2>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr><th>Order</th><th>Customer</th><th>Employee</th><th>Amount</th><th>Status</th><th>Date</th><th>Bill</th></tr>
+                        </thead>
+                        <tbody>
+                            <% recentOrders.forEach(o => { %>
+                            <tr>
+                                <td><%= o.order_code %></td>
+                                <td><%= o.customer_name %></td>
+                                <td><%= o.employee_name %></td>
+                                <td>₹<%= (Number(o.total_amount) + Number(o.total_gst)).toFixed(2) %></td>
+                                <td><span class="badge badge-<%= o.status %>"><%= o.status %></span></td>
+                                <td><%= new Date(o.created_at).toLocaleString() %></td>
+                                <td><a href="/employee/bill/<%= o.id %>" class="btn-sm btn-primary">View</a></td>
+                            </tr>
+                            <% }); %>
+                            <% if (!recentOrders.length) { %>
+                                <tr><td colspan="7">No orders yet.</td></tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2><i class="fa-solid fa-triangle-exclamation" style="color:#dc2626;"></i> Low Stock</h2>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Product</th><th>Available Stock</th></tr></thead>
+                        <tbody>
+                            <% lowStock.forEach(product => { %>
+                            <tr>
+                                <td><%= product.name %></td>
+                                <td><span class="badge badge-inactive"><%= product.stock_quantity %></span></td>
+                            </tr>
+                            <% }); %>
+                            <% if (!lowStock.length) { %>
+                                <tr><td colspan="2">No low-stock products.</td></tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+    <script src="/js/ui.js"></script>
+</body>
+</html>

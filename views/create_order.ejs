@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-body">
+    <div class="mobile-topbar">
+        <div class="logo" style="font-size:18px;"><i class="fa-solid fa-file-invoice-dollar text-blue"></i> AutoBill</div>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo"><i class="fa-solid fa-file-invoice-dollar"></i> AutoBill</div>
+            <nav>
+                <a href="/employee/dashboard"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+                <a href="/employee/create-order" class="active"><i class="fa-solid fa-plus"></i> Create Bill</a>
+                <form action="/logout" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="sidebar-link" type="submit"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                </form>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="topbar">
+                <h1>Create New Bill</h1>
+                <a href="/employee/dashboard" class="btn-primary btn-secondary"><i class="fa-solid fa-arrow-left"></i> Back</a>
+            </header>
+
+            <% if (error) { %>
+                <div class="alert alert-danger" role="alert">
+                    <span><%= error %></span>
+                    <button type="button" class="alert-close" aria-label="Dismiss">&times;</button>
+                </div>
+            <% } %>
+
+            <% if (!products.length) { %>
+                <div class="alert alert-danger" role="alert">
+                    <span>No in-stock products available right now. Ask your manager or inventory manager to add stock.</span>
+                </div>
+            <% } %>
+
+            <form action="/employee/create-order" method="POST" id="orderForm">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <section class="card">
+                    <h2><i class="fa-solid fa-user"></i> Customer Details</h2>
+                    <div class="grid-form">
+                        <input type="text" name="customer_name" placeholder="Customer Name *" maxlength="100" required>
+                        <input type="tel" name="customer_mobile" placeholder="Mobile Number *" maxlength="15" required>
+                        <input type="text" name="customer_address" placeholder="Address (optional)">
+                    </div>
+                </section>
+
+                <section class="card">
+                    <h2><i class="fa-solid fa-box"></i> Items</h2>
+                    <div class="table-responsive">
+                        <table class="data-table" id="itemsTable">
+                            <thead><tr><th>Product</th><th>Qty</th><th>Unit Price</th><th>GST</th><th>Subtotal</th><th></th></tr></thead>
+                            <tbody id="itemsBody">
+                                <tr>
+                                    <td>
+                                        <select class="item-select" required style="padding:8px; width:100%; border:1px solid #d1d5db; border-radius:6px;">
+                                            <option value="">-- Select Product --</option>
+                                            <% products.forEach(p => { %>
+                                                <option value="<%= p.id %>" data-price="<%= p.price %>" data-gst="<%= p.gst_percent %>" data-name="<%= p.name %>" data-stock="<%= p.stock_quantity %>">
+                                                    <%= p.name %> — ₹<%= Number(p.price).toFixed(2) %> (Stock: <%= p.stock_quantity %>)
+                                                </option>
+                                            <% }); %>
+                                        </select>
+                                    </td>
+                                    <td><input type="number" class="item-qty" value="1" min="1" required style="width:85px; padding:8px; border:1px solid #d1d5db; border-radius:6px;"></td>
+                                    <td class="item-price">₹0.00</td>
+                                    <td class="item-gst">0%</td>
+                                    <td class="subtotal">₹0.00</td>
+                                    <td><button type="button" class="btn-sm btn-danger remove-row"><i class="fa-solid fa-trash"></i></button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn-primary" id="addRow" style="margin-top:15px;"><i class="fa-solid fa-plus"></i> Add More Items</button>
+                </section>
+
+                <section class="card" style="text-align:right;">
+                    <div style="font-size:16px; margin-bottom:6px;">Subtotal: <strong id="grandTotal">₹0.00</strong></div>
+                    <div style="font-size:15px; margin-bottom:6px; color:#475569;">Estimated GST: <strong id="grandGst">₹0.00</strong></div>
+                    <h2 style="justify-content:flex-end; border:0; margin-bottom:10px;">Grand Total: <span id="grandWithGst" class="text-blue">₹0.00</span></h2>
+                    <input type="hidden" name="items" id="itemsInput">
+                    <button type="submit" class="btn-primary" <%= !products.length ? 'disabled' : '' %>>
+                        <i class="fa-solid fa-floppy-disk"></i> Save &amp; Generate Bill
+                    </button>
+                </section>
+            </form>
+        </main>
+    </div>
+
+    <script src="/js/ui.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const itemsBody = document.getElementById('itemsBody');
+            const addRowBtn = document.getElementById('addRow');
+            const grandTotalEl = document.getElementById('grandTotal');
+            const grandGstEl = document.getElementById('grandGst');
+            const grandWithGstEl = document.getElementById('grandWithGst');
+            const itemsInput = document.getElementById('itemsInput');
+            const form = document.getElementById('orderForm');
+
+            function calculate() {
+                let total = 0;
+                let totalGst = 0;
+                itemsBody.querySelectorAll('tr').forEach(row => {
+                    const select = row.querySelector('.item-select');
+                    const qtyInput = row.querySelector('.item-qty');
+                    const priceDisplay = row.querySelector('.item-price');
+                    const gstDisplay = row.querySelector('.item-gst');
+                    const subtotalDisplay = row.querySelector('.subtotal');
+
+                    if (select.value) {
+                        const opt = select.options[select.selectedIndex];
+                        const price = parseFloat(opt.dataset.price) || 0;
+                        const gst = parseFloat(opt.dataset.gst) || 0;
+                        const stock = parseInt(opt.dataset.stock, 10) || 1;
+                        qtyInput.max = stock;
+                        const qty = parseInt(qtyInput.value, 10) || 0;
+                        const sub = price * qty;
+                        const gstAmount = sub * gst / 100;
+                        priceDisplay.textContent = '₹' + price.toFixed(2);
+                        gstDisplay.textContent = gst.toFixed(2) + '%';
+                        subtotalDisplay.textContent = '₹' + sub.toFixed(2);
+                        total += sub;
+                        totalGst += gstAmount;
+                    } else {
+                        qtyInput.removeAttribute('max');
+                        priceDisplay.textContent = '₹0.00';
+                        gstDisplay.textContent = '0%';
+                        subtotalDisplay.textContent = '₹0.00';
+                    }
+                });
+                grandTotalEl.textContent = '₹' + total.toFixed(2);
+                grandGstEl.textContent = '₹' + totalGst.toFixed(2);
+                grandWithGstEl.textContent = '₹' + (total + totalGst).toFixed(2);
+            }
+
+            function bindRow(row) {
+                row.querySelector('.item-select').addEventListener('change', calculate);
+                row.querySelector('.item-qty').addEventListener('input', calculate);
+                row.querySelector('.remove-row').addEventListener('click', function() {
+                    if (itemsBody.querySelectorAll('tr').length > 1) {
+                        row.remove();
+                        calculate();
+                    } else {
+                        alert('At least one item row is required.');
+                    }
+                });
+            }
+
+            itemsBody.querySelectorAll('tr').forEach(bindRow);
+
+            addRowBtn.addEventListener('click', function() {
+                const firstSelect = itemsBody.querySelector('.item-select');
+                const newRow = document.createElement('tr');
+                newRow.innerHTML = `
+                    <td>
+                        <select class="item-select" required style="padding:8px; width:100%; border:1px solid #d1d5db; border-radius:6px;">
+                            ${firstSelect ? firstSelect.innerHTML : '<option value="">-- Select Product --</option>'}
+                        </select>
+                    </td>
+                    <td><input type="number" class="item-qty" value="1" min="1" required style="width:85px; padding:8px; border:1px solid #d1d5db; border-radius:6px;"></td>
+                    <td class="item-price">₹0.00</td>
+                    <td class="item-gst">0%</td>
+                    <td class="subtotal">₹0.00</td>
+                    <td><button type="button" class="btn-sm btn-danger remove-row"><i class="fa-solid fa-trash"></i></button></td>
+                `;
+                itemsBody.appendChild(newRow);
+                bindRow(newRow);
+                calculate();
+            });
+
+            form.addEventListener('submit', function(e) {
+                const items = [];
+                const stockTotals = new Map();
+                const rows = Array.from(itemsBody.querySelectorAll('tr'));
+
+                for (const row of rows) {
+                    const select = row.querySelector('.item-select');
+                    if (!select.value) {
+                        e.preventDefault();
+                        alert('Please select a product for every row or remove empty rows.');
+                        return;
+                    }
+                    const quantity = parseInt(row.querySelector('.item-qty').value, 10);
+                    const stock = parseInt(select.options[select.selectedIndex].dataset.stock, 10);
+                    const productName = select.options[select.selectedIndex].dataset.name;
+                    const newTotal = (stockTotals.get(select.value) || 0) + quantity;
+                    if (!Number.isInteger(quantity) || quantity <= 0 || newTotal > stock) {
+                        e.preventDefault();
+                        alert(`Invalid quantity for "${productName}". Available stock: ${stock}.`);
+                        return;
+                    }
+                    stockTotals.set(select.value, newTotal);
+                    items.push({ id: select.value, qty: quantity });
+                }
+
+                if (items.length === 0) {
+                    e.preventDefault();
+                    alert('Please add at least one valid item.');
+                    return;
+                }
+                itemsInput.value = JSON.stringify(items);
+            });
+        });
+    </script>
+</body>
+</html>

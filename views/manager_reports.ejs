@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-body">
+    <div class="mobile-topbar">
+        <div class="logo" style="font-size:18px;"><i class="fa-solid fa-file-invoice-dollar text-blue"></i> AutoBill</div>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo"><i class="fa-solid fa-file-invoice-dollar"></i> AutoBill</div>
+            <nav>
+                <a href="/manager/dashboard"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+                <a href="/manager/orders"><i class="fa-solid fa-receipt"></i> Orders</a>
+                <a href="/manager/reports" class="active"><i class="fa-solid fa-chart-line"></i> Reports</a>
+                <% if (user.role === 'manager') { %>
+                    <a href="/manager/products"><i class="fa-solid fa-box"></i> Products &amp; Stock</a>
+                    <a href="/manager/business-info"><i class="fa-solid fa-store"></i> Business Info</a>
+                <% } %>
+                <form action="/logout" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="sidebar-link" type="submit"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                </form>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="topbar">
+                <h1>Sales Reports</h1>
+                <button onclick="window.print()" class="btn-primary"><i class="fa-solid fa-print"></i> Print Report</button>
+            </header>
+
+            <section class="card">
+                <h2><i class="fa-solid fa-calendar-days"></i> Daily Sales (Last 30 Days)</h2>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Date</th><th>Completed Orders</th><th>Total Sales</th></tr></thead>
+                        <tbody>
+                            <% daily.forEach(d => { %>
+                            <tr>
+                                <td><%= new Date(d.d).toLocaleDateString() %></td>
+                                <td><%= d.c %></td>
+                                <td>₹<%= Number(d.s).toFixed(2) %></td>
+                            </tr>
+                            <% }); %>
+                            <% if (!daily.length) { %><tr><td colspan="3">No sales data yet.</td></tr><% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2><i class="fa-solid fa-user-tie"></i> Employee-wise Sales</h2>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Employee ID</th><th>Name</th><th>Total Orders</th><th>Total Sales</th></tr></thead>
+                        <tbody>
+                            <% empWise.forEach(e => { %>
+                            <tr>
+                                <td><%= e.employee_code %></td>
+                                <td><%= e.full_name %></td>
+                                <td><%= e.orders %></td>
+                                <td>₹<%= Number(e.sales).toFixed(2) %></td>
+                            </tr>
+                            <% }); %>
+                            <% if (!empWise.length) { %><tr><td colspan="4">No employees yet.</td></tr><% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2><i class="fa-solid fa-star"></i> Top Selling Products</h2>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Product Name</th><th>Units Sold</th><th>Total Revenue</th></tr></thead>
+                        <tbody>
+                            <% topProducts.forEach(p => { %>
+                            <tr>
+                                <td><%= p.item_name %></td>
+                                <td><%= p.total_qty %></td>
+                                <td>₹<%= Number(p.total_revenue).toFixed(2) %></td>
+                            </tr>
+                            <% }); %>
+                            <% if (!topProducts.length) { %><tr><td colspan="3">No product sales yet.</td></tr><% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+    <script src="/js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-body">
+    <div class="login-container">
+        <div class="login-box" style="max-width: 720px;">
+            <h2><i class="fa-solid fa-store text-blue"></i> Setup Your Business</h2>
+            <% if (error) { %><div class="error-msg" role="alert"><%= error %></div><% } %>
+
+            <form action="/manager/business-info" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+                <div class="grid-form">
+                    <div class="input-group" style="margin-bottom:0;">
+                        <label for="businessNameInput">Shop / Business Name *</label>
+                        <input id="businessNameInput" type="text" name="business_name" value="<%= business ? business.business_name : '' %>" placeholder="e.g. Omkar Electronics" maxlength="150" required>
+                    </div>
+                    <div class="input-group" style="margin-bottom:0;">
+                        <label for="ownerNameInput">Owner Name *</label>
+                        <input id="ownerNameInput" type="text" name="owner_name" value="<%= business ? business.owner_name : '' %>" placeholder="Owner Name" maxlength="100" required>
+                    </div>
+                    <div class="input-group" style="margin-bottom:0;">
+                        <label for="mobileInput">Mobile *</label>
+                        <input id="mobileInput" type="tel" name="mobile" value="<%= business ? business.mobile : '' %>" placeholder="Mobile Number" maxlength="15" required>
+                    </div>
+                    <div class="input-group" style="margin-bottom:0;">
+                        <label for="emailInput">Email</label>
+                        <input id="emailInput" type="email" name="email" value="<%= business ? business.email : '' %>" placeholder="Email (optional)" maxlength="100">
+                    </div>
+                    <div class="input-group" style="margin-bottom:0;">
+                        <label for="gstInput">GST Number</label>
+                        <input id="gstInput" type="text" name="gst_number" value="<%= business ? business.gst_number : '' %>" placeholder="GSTIN (optional)" maxlength="50">
+                    </div>
+                    <div class="input-group" style="margin-bottom:0;">
+                        <label for="addressInput">Address</label>
+                        <input id="addressInput" type="text" name="address" value="<%= business ? business.address : '' %>" placeholder="Shop Address">
+                    </div>
+                </div>
+
+                <div class="branding-grid">
+                    <!-- Logo Upload OR URL -->
+                    <div class="branding-card">
+                        <h3><i class="fa-solid fa-image text-blue"></i> Business Logo</h3>
+                        <div class="asset-preview-box" id="logoPreviewBox"></div>
+                        <% if (!vercelDeployment) { %>
+                            <label for="logoFileInput" class="muted-text">Upload Logo Image (PNG, JPG, WEBP, GIF &le; 2MB)</label>
+                            <input id="logoFileInput" type="file" name="logo_file" accept="image/png,image/jpeg,image/webp,image/gif">
+                        <% } %>
+                        <div class="or-divider">&mdash; OR &mdash;</div>
+                        <input id="logoUrlInput" type="text" name="logo_url" value="<%= business && business.logo_url ? business.logo_url : '' %>" placeholder="Paste Logo URL (https://...)" maxlength="255">
+                        <% if (business && business.logo_url) { %>
+                            <label class="checkbox-row">
+                                <input type="checkbox" id="removeLogoCheck" name="remove_logo" value="1">
+                                Remove current logo
+                            </label>
+                        <% } %>
+                    </div>
+
+                    <!-- Stamp Upload OR URL OR Auto Round Stamp -->
+                    <div class="branding-card">
+                        <h3><i class="fa-solid fa-stamp text-blue"></i> Business Stamp</h3>
+                        <div class="asset-preview-box" id="stampPreviewBox"></div>
+                        <% if (!vercelDeployment) { %>
+                            <label for="stampFileInput" class="muted-text">Upload Stamp Image (PNG, JPG, WEBP, GIF &le; 2MB)</label>
+                            <input id="stampFileInput" type="file" name="stamp_file" accept="image/png,image/jpeg,image/webp,image/gif">
+                        <% } %>
+                        <div class="or-divider">&mdash; OR &mdash;</div>
+                        <input id="stampUrlInput" type="text" name="stamp_url" value="<%= business && business.stamp_url ? business.stamp_url : '' %>" placeholder="Paste Stamp Image URL (https://...)" maxlength="255">
+                        <% if (business && business.stamp_url) { %>
+                            <label class="checkbox-row">
+                                <input type="checkbox" id="removeStampCheck" name="remove_stamp" value="1">
+                                Remove custom stamp &amp; use default round stamp
+                            </label>
+                        <% } %>
+                        <p class="muted-text" style="font-size:11.5px;">If no image or link is added, a default round stamp with your shop name is generated automatically on bills.</p>
+                    </div>
+                </div>
+
+                <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:22px;">
+                    <button type="submit" class="btn-primary" style="flex:1;">
+                        <i class="fa-solid fa-floppy-disk"></i> Save Business Info
+                    </button>
+                    <% if (business && business.id) { %>
+                        <a href="/manager/dashboard" class="btn-primary btn-secondary">
+                            <i class="fa-solid fa-arrow-left"></i> Back
+                        </a>
+                    <% } %>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script src="/js/ui.js"></script>
+</body>
+</html>

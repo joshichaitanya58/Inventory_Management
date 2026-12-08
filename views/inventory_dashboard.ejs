@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-body">
+    <div class="mobile-topbar">
+        <div class="logo" style="font-size:18px;"><i class="fa-solid fa-file-invoice-dollar text-blue"></i> AutoBill</div>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo"><i class="fa-solid fa-file-invoice-dollar"></i> AutoBill</div>
+            <nav>
+                <a href="/inventory/dashboard" class="active"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+                <a href="/manager/products"><i class="fa-solid fa-box"></i> Manage Stock</a>
+                <form action="/logout" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="sidebar-link"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                </form>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="topbar">
+                <h1>Inventory Dashboard</h1>
+                <div class="user-pill">Welcome, <strong><%= user.username %></strong> (inventory)</div>
+            </header>
+
+            <section class="stats-grid">
+                <div class="stat-card">
+                    <i class="fa-solid fa-box"></i>
+                    <h3><%= products.length %></h3>
+                    <p>Total Products</p>
+                </div>
+                <div class="stat-card" style="border-bottom: 4px solid #dc2626;">
+                    <i class="fa-solid fa-triangle-exclamation" style="color: #dc2626;"></i>
+                    <h3><%= lowStock.length %></h3>
+                    <p>Low Stock Items (&le; 2)</p>
+                </div>
+            </section>
+
+            <section class="card">
+                <h2><i class="fa-solid fa-triangle-exclamation" style="color: #dc2626;"></i> Low Stock Alerts</h2>
+                <div style="margin-bottom: 14px;">
+                    <a href="/manager/products" class="btn-primary"><i class="fa-solid fa-boxes-stacked"></i> Open Stock Manager</a>
+                </div>
+                <% if (lowStock.length === 0) { %>
+                    <p class="muted-text">All products have sufficient stock.</p>
+                <% } else { %>
+                    <div class="table-responsive">
+                        <table class="data-table">
+                            <thead><tr><th>Product Name</th><th>Price</th><th>Stock</th></tr></thead>
+                            <tbody>
+                                <% lowStock.forEach(p => { %>
+                                <tr>
+                                    <td><%= p.name %></td>
+                                    <td>₹<%= Number(p.price).toFixed(2) %></td>
+                                    <td><span class="badge badge-inactive"><%= p.stock_quantity %></span></td>
+                                </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                <% } %>
+            </section>
+        </main>
+    </div>
+    <script src="/js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-body">
+    <div class="mobile-topbar">
+        <div class="logo" style="font-size:18px;"><i class="fa-solid fa-file-invoice-dollar text-blue"></i> AutoBill</div>
+        <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu"><i class="fa-solid fa-bars"></i></button>
+    </div>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-logo"><i class="fa-solid fa-file-invoice-dollar"></i> AutoBill</div>
+            <nav>
+                <a href="/manager/dashboard"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+                <a href="/manager/orders" class="active"><i class="fa-solid fa-receipt"></i> Orders</a>
+                <a href="/manager/reports"><i class="fa-solid fa-chart-line"></i> Reports</a>
+                <% if (user.role === 'manager') { %>
+                    <a href="/manager/products"><i class="fa-solid fa-box"></i> Products &amp; Stock</a>
+                    <a href="/manager/business-info"><i class="fa-solid fa-store"></i> Business Info</a>
+                <% } %>
+                <form action="/logout" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button class="sidebar-link" type="submit"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                </form>
+            </nav>
+        </aside>
+        <main class="main-content">
+            <header class="topbar">
+                <h1>All Orders (<%= pagination.totalCount %>)</h1>
+                <div class="user-pill"><strong><%= user.username %></strong> (<%= user.role %>)</div>
+            </header>
+
+            <% if (message) { %>
+                <div class="alert <%= messageType === 'error' ? 'alert-danger' : '' %>" role="alert">
+                    <span><%= message %></span>
+                    <button type="button" class="alert-close" aria-label="Dismiss">&times;</button>
+                </div>
+            <% } %>
+
+            <section class="card">
+                <form method="GET" action="/manager/orders" class="grid-form" style="margin-bottom:20px;">
+                    <input type="text" name="search" placeholder="Search Customer / Mobile / Order ID" value="<%= filters.search || '' %>">
+                    <input type="date" name="from" value="<%= filters.from || '' %>" title="From Date">
+                    <input type="date" name="to" value="<%= filters.to || '' %>" title="To Date">
+                    <select name="status">
+                        <option value="">All Statuses</option>
+                        <option value="completed" <%= filters.status === 'completed' ? 'selected' : '' %>>Completed</option>
+                        <option value="cancelled" <%= filters.status === 'cancelled' ? 'selected' : '' %>>Cancelled</option>
+                    </select>
+                    <button type="submit" class="btn-primary"><i class="fa-solid fa-search"></i> Filter</button>
+                </form>
+
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead><tr><th>Order</th><th>Customer</th><th>Employee</th><th>Amount</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+                        <tbody>
+                            <% orders.forEach(o => { %>
+                            <tr>
+                                <td><%= o.order_code %></td>
+                                <td><%= o.customer_name %><br><span class="muted-text"><%= o.customer_mobile || '' %></span></td>
+                                <td><%= o.employee_name %> (<%= o.employee_code %>)</td>
+                                <td>₹<%= (Number(o.total_amount) + Number(o.total_gst)).toFixed(2) %></td>
+                                <td><span class="badge badge-<%= o.status %>"><%= o.status %></span></td>
+                                <td><%= new Date(o.created_at).toLocaleString() %></td>
+                                <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                                    <a href="/employee/bill/<%= o.id %>" class="btn-sm btn-primary">View Bill</a>
+                                    <% if (o.status === 'completed') { %>
+                                        <form action="/manager/orders/cancel/<%= o.id %>" method="POST" style="display:inline;" onsubmit="return confirm('Cancel this order and restore product stock?');">
+                                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                            <button type="submit" class="btn-sm btn-danger">Cancel</button>
+                                        </form>
+                                    <% } %>
+                                </td>
+                            </tr>
+                            <% }); %>
+                            <% if (!orders.length) { %><tr><td colspan="7">No orders found.</td></tr><% } %>
+                        </tbody>
+                    </table>
+                </div>
+
+                <% if (pagination.totalPages > 1) { %>
+                    <div class="pagination">
+                        <span class="muted-text">Page <%= pagination.page %> of <%= pagination.totalPages %></span>
+                        <div class="pagination-links">
+                            <% const qsBase = `search=${encodeURIComponent(filters.search || '')}&from=${encodeURIComponent(filters.from || '')}&to=${encodeURIComponent(filters.to || '')}&status=${encodeURIComponent(filters.status || '')}`; %>
+                            <% if (pagination.page > 1) { %>
+                                <a href="/manager/orders?<%= qsBase %>&page=<%= pagination.page - 1 %>" class="btn-sm btn-secondary">&laquo; Prev</a>
+                            <% } %>
+                            <% if (pagination.page < pagination.totalPages) { %>
+                                <a href="/manager/orders?<%= qsBase %>&page=<%= pagination.page + 1 %>" class="btn-sm btn-primary">Next &raquo;</a>
+                            <% } %>
+                        </div>
+                    </div>
+                <% } %>
+            </section>
+        </main>
+    </div>
+    <script src="/js/ui.js"></script>
+</body>
+</html>

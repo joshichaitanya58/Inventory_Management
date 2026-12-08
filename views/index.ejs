@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="logo">
+            <i class="fa-solid fa-file-invoice-dollar text-blue"></i>
+            <span>Auto Bill <span class="text-blue">Generator</span></span>
+        </div>
+        <div class="nav-actions">
+            <% if (typeof user !== 'undefined' && user) { %>
+                <span style="font-weight: 500; font-size: 14px;">Hi, <%= user.username %> (<%= user.role %>)</span>
+                <a href="/redirect" class="nav-btn" style="background: #16a34a;"><i class="fa-solid fa-gauge"></i> Dashboard</a>
+                <form action="/logout" method="POST" style="display:inline-flex;">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <button type="submit" class="nav-btn" style="background: #dc2626;"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+                </form>
+            <% } else { %>
+                <a href="/manager/signup" class="nav-btn btn-outline">
+                    <i class="fa-solid fa-user-plus"></i> Manager Signup
+                </a>
+                <a href="/login" class="nav-btn">
+                    <i class="fa-solid fa-user"></i> Login
+                </a>
+            <% } %>
+        </div>
+    </nav>
+
+    <main class="hero">
+        <div class="hero-image left-img">
+            <i class="fa-solid fa-laptop-code"></i>
+        </div>
+
+        <div class="hero-content">
+            <h1>Welcome to <span class="text-blue">Auto Bill</span> Generator</h1>
+            <div class="divider">
+                <span class="line"></span>
+                <span class="dot"></span>
+                <span class="line"></span>
+            </div>
+            <p class="subtitle">
+                Fast, Multi-Store Billing, Inventory &amp; GST Management<br>
+                for Managers, Inventory Staff, and Employees
+            </p>
+
+            <% if (typeof user !== 'undefined' && user) { %>
+                <p class="login-status">Logged in as <strong><%= user.username %></strong> (<%= user.role %>)</p>
+                <a href="/redirect" class="main-btn" style="background: #16a34a;">
+                    <i class="fa-solid fa-gauge"></i> Go to Dashboard
+                </a>
+            <% } else { %>
+                <div class="hero-cta">
+                    <a href="/login" class="main-btn">
+                        <i class="fa-solid fa-user"></i> Login Now
+                    </a>
+                    <a href="/manager/signup" class="main-btn btn-outline">
+                        <i class="fa-solid fa-store"></i> Register Shop
+                    </a>
+                </div>
+            <% } %>
+
+            <!-- <div class="feature-pills">
+                <span class="feature-pill"><i class="fa-solid fa-receipt"></i> Instant GST Bills</span>
+                <span class="feature-pill"><i class="fa-solid fa-boxes-stacked"></i> Live Stock Control</span>
+                <span class="feature-pill"><i class="fa-solid fa-stamp"></i> Custom / Auto Round Stamp</span>
+                <span class="feature-pill"><i class="fa-solid fa-chart-line"></i> Sales Reports</span>
+            </div> -->
+        </div>
+
+        <div class="hero-image right-img">
+            <i class="fa-solid fa-file-invoice"></i>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <p>&copy; 2026 Auto Bill Generator. All rights reserved.</p>
+    </footer>
+
+</body>
+</html>
