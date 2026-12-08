@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "index.js": {
-      "includeFiles": ["views/**", "queries.sql"]
+    "app.js": {
+      "includeFiles": "{views/**,queries.sql}"
     }
   }
 }
