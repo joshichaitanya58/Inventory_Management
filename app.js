@@ -3,7 +3,6 @@ const path = require('path');
 const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
-const { v4: uuidv4 } = require('uuid');
 
 require('dotenv').config();
 const db = require('./config/db');
@@ -149,11 +148,11 @@ function isValidAssetUrl(value) {
 }
 
 function getOrderCode() {
-  return `ORD${uuidv4().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
+  return `ORD${crypto.randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
 }
 
 function getEmployeeCode() {
-  return `EMP${uuidv4().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
+  return `EMP${crypto.randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase()}`;
 }
 
 async function getBusinessId(managerId) {
@@ -268,7 +267,7 @@ app.post('/login', rateLimitAuth(50, 60000), async (req, res, next) => {
       if (active.length) {
         return renderError(res, 'login', 'Login', 'This admin account is already active on another device.', 403);
       }
-      adminToken = uuidv4();
+      adminToken = crypto.randomUUID();
       const deviceInfo = String(req.headers['user-agent'] || 'Unknown').slice(0, 255);
       await db.query(
         'INSERT INTO active_sessions (user_id, session_token, device_info) VALUES (?, ?, ?)',
