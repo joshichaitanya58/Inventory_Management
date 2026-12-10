@@ -106,7 +106,7 @@ document.addEventListener('DOMContentLoaded', function () {
             logoPreviewBox.innerHTML = '<span class="muted-text">No logo selected</span>';
             return;
         }
-        const urlVal = logoUrlInput ? logoUrlInput.value.trim() : '';
+        const urlVal = (logoUrlInput ? logoUrlInput.value.trim() : '') || (logoPreviewBox.dataset.existingSrc || '');
         if (urlVal) {
             logoPreviewBox.innerHTML = `<img src="${escapeHtml(urlVal)}" alt="Logo preview" class="asset-preview-img">`;
         } else {
@@ -128,7 +128,7 @@ document.addEventListener('DOMContentLoaded', function () {
             stampPreviewBox.innerHTML = buildRoundStampSvg(storeName) + '<div class="muted-text" style="font-size:12px;margin-top:6px;">Default Auto Round Stamp</div>';
             return;
         }
-        const urlVal = stampUrlInput ? stampUrlInput.value.trim() : '';
+        const urlVal = (stampUrlInput ? stampUrlInput.value.trim() : '') || (stampPreviewBox.dataset.existingSrc || '');
         if (urlVal) {
             stampPreviewBox.innerHTML = `<img src="${escapeHtml(urlVal)}" alt="Stamp preview" class="asset-preview-img">`;
         } else {

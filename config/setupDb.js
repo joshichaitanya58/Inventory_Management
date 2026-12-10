@@ -10,6 +10,24 @@ const legacyDefaultHashes = [
     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy'
 ];
 
+function getDbPort() {
+    if (process.env.DB_PORT) return Number(process.env.DB_PORT);
+    if ((process.env.DB_HOST || '').toLowerCase().includes('tidbcloud.com')) return 4000;
+    return 3306;
+}
+
+function getSslConfig() {
+    if (process.env.DB_SSL === 'false') return undefined;
+    const isTiDb = (process.env.DB_HOST || '').toLowerCase().includes('tidbcloud.com');
+    if (process.env.DB_SSL === 'true' || isTiDb) {
+        return {
+            minVersion: 'TLSv1.2',
+            rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false'
+        };
+    }
+    return undefined;
+}
+
 async function ensureIndex(connection, database, table, indexName, columnsSql) {
     const [existing] = await connection.query(
         `SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
@@ -42,6 +60,17 @@ async function migrateExistingSchema(connection, database) {
         await connection.query('ALTER TABLE users ADD COLUMN business_id INT DEFAULT NULL');
     }
 
+    const [assetCols] = await connection.query(
+        `SELECT COLUMN_NAME, DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'business_info' AND COLUMN_NAME IN ('logo_url', 'stamp_url')`,
+        [database]
+    );
+    for (const col of assetCols) {
+        if (col.DATA_TYPE !== 'mediumtext' && col.DATA_TYPE !== 'longtext') {
+            await connection.query(`ALTER TABLE business_info MODIFY COLUMN \`${col.COLUMN_NAME}\` MEDIUMTEXT`);
+        }
+    }
+
     await ensureIndex(connection, database, 'users', 'idx_users_business_role', 'business_id, role');
     await ensureIndex(connection, database, 'employees', 'idx_employees_business', 'business_id');
     await ensureIndex(connection, database, 'employees', 'idx_employees_user', 'user_id');
@@ -50,6 +79,35 @@ async function migrateExistingSchema(connection, database) {
     await ensureIndex(connection, database, 'orders', 'idx_orders_employee_created', 'employee_id, created_at');
     await ensureIndex(connection, database, 'active_sessions', 'idx_active_sessions_lookup', 'user_id, is_active, login_time');
     await ensureIndex(connection, database, 'sessions', 'idx_sessions_expires', 'expires');
+}
+
+async function openDatabaseConnection(database) {
+    const baseConfig = {
+        host: process.env.DB_HOST,
+        port: getDbPort(),
+        user: process.env.DB_USER,
+        password: process.env.DB_PASSWORD,
+        ssl: getSslConfig(),
+        connectTimeout: 10000
+    };
+
+    try {
+        return await mysql.createConnection({ ...baseConfig, database });
+    } catch (error) {
+        if (error.code !== 'ER_BAD_DB_ERROR') throw error;
+        const conn = await mysql.createConnection(baseConfig);
+        await conn.query(`CREATE DATABASE IF NOT EXISTS \`${database}\``);
+        await conn.query(`USE \`${database}\``);
+        return conn;
+    }
+}
+
+function splitSqlStatements(rawSql) {
+    const withoutComments = rawSql.replace(/^\s*--.*$/gm, '');
+    return withoutComments
+        .split(/;\s*(?:\r?\n|$)/)
+        .map(stmt => stmt.trim())
+        .filter(stmt => stmt && !/^CREATE\s+DATABASE\b/i.test(stmt) && !/^USE\b/i.test(stmt));
 }
 
 async function initializeDatabase() {
@@ -63,18 +121,13 @@ async function initializeDatabase() {
             throw new Error('DB_HOST and DB_USER must be configured.');
         }
 
-        connection = await mysql.createConnection({
-            host: process.env.DB_HOST,
-            user: process.env.DB_USER,
-            password: process.env.DB_PASSWORD,
-            connectTimeout: 10000,
-            multipleStatements: true
-        });
-        await connection.query(`CREATE DATABASE IF NOT EXISTS \`${database}\``);
-        await connection.query(`USE \`${database}\``);
+        connection = await openDatabaseConnection(database);
 
         const sqlFilePath = path.join(__dirname, '..', 'queries.sql');
-        await connection.query(fs.readFileSync(sqlFilePath, 'utf8'));
+        const statements = splitSqlStatements(fs.readFileSync(sqlFilePath, 'utf8'));
+        for (const stmt of statements) {
+            await connection.query(stmt);
+        }
         await migrateExistingSchema(connection, database);
 
         await connection.query(

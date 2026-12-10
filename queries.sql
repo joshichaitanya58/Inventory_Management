@@ -31,8 +31,8 @@ CREATE TABLE IF NOT EXISTS business_info (
     email VARCHAR(100),
     address TEXT,
     gst_number VARCHAR(50),
-    logo_url VARCHAR(255),
-    stamp_url VARCHAR(255),
+    logo_url MEDIUMTEXT,
+    stamp_url MEDIUMTEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (manager_id) REFERENCES users(id) ON DELETE CASCADE
 );

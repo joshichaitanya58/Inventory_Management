@@ -1,10 +1,18 @@
 const fs = require('fs');
 const path = require('path');
-const { v4: uuidv4 } = require('uuid');
+const crypto = require('crypto');
 
 const MAX_BODY_BYTES = 5 * 1024 * 1024; // 5 MB total
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB per image
+const MAX_VERCEL_IMAGE_BYTES = 500 * 1024; // 500 KB per image when stored as base64 in DB
 const MAX_PARTS = 25;
+
+const MIME_MAP = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp'
+};
 
 function detectImageExtension(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
@@ -121,10 +129,12 @@ function multipartBusinessUpload(req, res, next) {
   req.on('error', next);
 }
 
-function saveUploadedImage(file, uploadDir) {
+function saveUploadedImage(file, uploadDir, options = {}) {
   if (!file) return null;
-  if (file.buffer.length > MAX_IMAGE_BYTES) {
-    const err = new Error('Each image must be 2 MB or smaller.');
+  const inlineDataUri = Boolean(options.inlineDataUri);
+  const maxBytes = inlineDataUri ? MAX_VERCEL_IMAGE_BYTES : MAX_IMAGE_BYTES;
+  if (file.buffer.length > maxBytes) {
+    const err = new Error(`Each image must be ${inlineDataUri ? '500 KB' : '2 MB'} or smaller.`);
     err.status = 400;
     throw err;
   }
@@ -134,8 +144,11 @@ function saveUploadedImage(file, uploadDir) {
     err.status = 400;
     throw err;
   }
+  if (inlineDataUri) {
+    return `data:${MIME_MAP[ext]};base64,${file.buffer.toString('base64')}`;
+  }
   fs.mkdirSync(uploadDir, { recursive: true });
-  const filename = `${uuidv4()}.${ext}`;
+  const filename = `${crypto.randomUUID()}.${ext}`;
   fs.writeFileSync(path.join(uploadDir, filename), file.buffer);
   return `/uploads/${filename}`;
 }

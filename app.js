@@ -13,14 +13,31 @@ const { generateDefaultStampSvg } = require('./config/stamp');
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
-const isProduction = process.env.NODE_ENV === 'production';
+const isVercel = Boolean(process.env.VERCEL);
+const isProduction = process.env.NODE_ENV === 'production' || isVercel;
 const sessionMaxAge = 8 * 60 * 60 * 1000;
 const publicDir = path.join(__dirname, 'public');
 const uploadDir = path.join(publicDir, 'uploads');
 
-if (isProduction && (!process.env.SESSION_SECRET || Buffer.byteLength(process.env.SESSION_SECRET) < 32)) {
-  throw new Error('SESSION_SECRET must contain at least 32 bytes in production.');
+function resolveSessionSecret() {
+  if (process.env.SESSION_SECRET && Buffer.byteLength(process.env.SESSION_SECRET) >= 32) {
+    return process.env.SESSION_SECRET;
+  }
+  if (isProduction && !isVercel) {
+    throw new Error('SESSION_SECRET must contain at least 32 bytes in production.');
+  }
+  if (isVercel) {
+    console.warn('WARNING: SESSION_SECRET is missing or shorter than 32 bytes on Vercel. Using derived fallback secret — please set SESSION_SECRET in Vercel Environment Variables.');
+    return crypto
+      .createHash('sha256')
+      .update(`${process.env.DB_PASSWORD || ''}:${process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || 'autobill'}`)
+      .digest('hex');
+  }
+  return 'development-only-change-me';
 }
+
+const sessionSecret = resolveSessionSecret();
+
 if (!Number.isInteger(port) || port < 0 || port > 65535) {
   throw new Error('PORT must be a valid TCP port.');
 }
@@ -30,7 +47,7 @@ app.disable('x-powered-by');
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.locals.generateDefaultStampSvg = generateDefaultStampSvg;
-app.locals.vercelDeployment = Boolean(process.env.VERCEL);
+app.locals.vercelDeployment = isVercel;
 
 app.use((req, res, next) => {
   res.set({
@@ -42,47 +59,73 @@ app.use((req, res, next) => {
   next();
 });
 
-// Vercel runs this app as a serverless function, so initialize persistent
-// resources lazily once per warm instance instead of relying on app.listen().
-let vercelDatabaseReady;
-if (process.env.VERCEL) {
-  app.use((req, res, next) => {
-    if (!vercelDatabaseReady) {
-      vercelDatabaseReady = initializeDatabase().then(() => db.testConnection());
-    }
-    vercelDatabaseReady.then(() => next()).catch(next);
-  });
-}
-
 app.use(express.static(publicDir, {
   maxAge: isProduction ? '1d' : 0,
   etag: true
 }));
+
+// Vercel runs this app as a serverless function: initialize DB lazily once per warm instance,
+// resetting on failure so transient errors don't brick the instance, and keep /health & unauthenticated GET / safe.
+let vercelDatabaseReady = null;
+if (isVercel) {
+  app.use((req, res, next) => {
+    if (req.path === '/health') return next();
+    if (!process.env.DB_HOST || !process.env.DB_USER) {
+      if (req.method === 'GET' && req.path === '/') {
+        return res.render('index', { title: 'Auto Bill Generator', user: null, csrfToken: '' });
+      }
+      return res.status(503).send(
+        '<h1>Database Not Configured</h1><p>Please configure <code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code>, <code>DB_NAME</code>, and <code>SESSION_SECRET</code> in Vercel Project Settings &rarr; Environment Variables, then redeploy.</p>'
+      );
+    }
+    if (!vercelDatabaseReady) {
+      vercelDatabaseReady = initializeDatabase()
+        .then(() => db.testConnection())
+        .catch(err => {
+          vercelDatabaseReady = null;
+          throw err;
+        });
+    }
+    vercelDatabaseReady.then(() => next()).catch(error => {
+      console.error('Vercel DB initialization failed:', error.message);
+      if (req.method === 'GET' && req.path === '/') {
+        return res.render('index', { title: 'Auto Bill Generator', user: null, csrfToken: '' });
+      }
+      next(error);
+    });
+  });
+}
+
 app.use(express.urlencoded({ extended: false, limit: '32kb', parameterLimit: 100 }));
 app.use(express.json({ limit: '32kb' }));
 app.use((req, res, next) => {
   req.body = req.body || {};
   next();
 });
-app.use(session({
-  name: 'autobill.sid',
-  secret: process.env.SESSION_SECRET || 'development-only-change-me',
-  store: new MySQLSessionStore(db),
-  resave: false,
-  saveUninitialized: false,
-  rolling: false,
-  cookie: {
-    maxAge: sessionMaxAge,
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: isProduction
-  }
-}));
+app.use((req, res, next) => {
+  // Skip MySQL session store for /health and static health checks
+  if (req.path === '/health') return next();
+  return session({
+    name: 'autobill.sid',
+    secret: sessionSecret,
+    store: new MySQLSessionStore(db),
+    resave: false,
+    saveUninitialized: false,
+    rolling: false,
+    cookie: {
+      maxAge: sessionMaxAge,
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: isProduction
+    }
+  })(req, res, next);
+});
 
 // Parse multipart business uploads before CSRF verification so _csrf field is verified
 app.use(multipartBusinessUpload);
 
 app.use((req, res, next) => {
+  if (req.path === '/health') return next();
   if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString('hex');
   res.locals.csrfToken = req.session.csrfToken;
   res.locals.user = req.session.user || null;
@@ -144,6 +187,7 @@ function isValidDate(value) {
 function isValidAssetUrl(value) {
   if (!value) return true;
   if (value.startsWith('/uploads/')) return /^\/uploads\/[A-Za-z0-9_.-]+$/.test(value);
+  if (value.startsWith('data:image/')) return /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
   return /^https?:\/\//i.test(value);
 }
 
@@ -214,13 +258,16 @@ const requireRole = (...roles) => async (req, res, next) => {
   }
 };
 
-// Health check for load balancers / high-concurrency deployments
+// Health check for load balancers / Vercel / high-concurrency deployments
 app.get('/health', async (req, res) => {
+  if (!process.env.DB_HOST || !process.env.DB_USER) {
+    return res.status(503).json({ status: 'error', db: 'unconfigured', message: 'Missing DB_HOST or DB_USER environment variables.' });
+  }
   try {
     await db.query('SELECT 1');
     res.json({ status: 'ok', db: 'connected' });
   } catch (error) {
-    res.status(503).json({ status: 'error', db: 'disconnected' });
+    res.status(503).json({ status: 'error', db: 'disconnected', message: error.message });
   }
 });
 
@@ -391,26 +438,30 @@ app.post('/manager/business-info', requireRole('manager'), async (req, res, next
     const existing = existingRows[0] || null;
     const files = req.files || {};
 
-    // Logo resolution: uploaded file > remove flag > URL/existing
+    // Logo resolution: uploaded file > remove flag > typed URL > existing uploaded image
     let finalLogoUrl = business.logo_url;
     if (files.logo_file) {
-      finalLogoUrl = saveUploadedImage(files.logo_file, uploadDir);
+      finalLogoUrl = saveUploadedImage(files.logo_file, uploadDir, { inlineDataUri: isVercel });
       if (existing && existing.logo_url) removeLocalUpload(existing.logo_url, publicDir);
     } else if (req.body.remove_logo === '1') {
       if (existing && existing.logo_url) removeLocalUpload(existing.logo_url, publicDir);
       finalLogoUrl = '';
+    } else if (!finalLogoUrl && existing && existing.logo_url && existing.logo_url.startsWith('data:image/')) {
+      finalLogoUrl = existing.logo_url;
     } else if (!isValidAssetUrl(finalLogoUrl)) {
       return renderBizErr('Logo URL must start with http://, https://, or be an uploaded image.');
     }
 
-    // Stamp resolution: uploaded file > remove/default flag > URL/existing
+    // Stamp resolution: uploaded file > remove/default flag > typed URL > existing uploaded image
     let finalStampUrl = business.stamp_url;
     if (files.stamp_file) {
-      finalStampUrl = saveUploadedImage(files.stamp_file, uploadDir);
+      finalStampUrl = saveUploadedImage(files.stamp_file, uploadDir, { inlineDataUri: isVercel });
       if (existing && existing.stamp_url) removeLocalUpload(existing.stamp_url, publicDir);
     } else if (req.body.remove_stamp === '1') {
       if (existing && existing.stamp_url) removeLocalUpload(existing.stamp_url, publicDir);
       finalStampUrl = '';
+    } else if (!finalStampUrl && existing && existing.stamp_url && existing.stamp_url.startsWith('data:image/')) {
+      finalStampUrl = existing.stamp_url;
     } else if (!isValidAssetUrl(finalStampUrl)) {
       return renderBizErr('Stamp URL must start with http://, https://, or be an uploaded image.');
     }

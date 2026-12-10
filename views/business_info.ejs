@@ -48,13 +48,11 @@
                     <!-- Logo Upload OR URL -->
                     <div class="branding-card">
                         <h3><i class="fa-solid fa-image text-blue"></i> Business Logo</h3>
-                        <div class="asset-preview-box" id="logoPreviewBox"></div>
-                        <% if (!vercelDeployment) { %>
-                            <label for="logoFileInput" class="muted-text">Upload Logo Image (PNG, JPG, WEBP, GIF &le; 2MB)</label>
-                            <input id="logoFileInput" type="file" name="logo_file" accept="image/png,image/jpeg,image/webp,image/gif">
-                        <% } %>
+                        <div class="asset-preview-box" id="logoPreviewBox" data-existing-src="<%= business && business.logo_url ? business.logo_url : '' %>"></div>
+                        <label for="logoFileInput" class="muted-text">Upload Logo Image (PNG, JPG, WEBP, GIF &le; <%= vercelDeployment ? '500 KB' : '2 MB' %>)</label>
+                        <input id="logoFileInput" type="file" name="logo_file" accept="image/png,image/jpeg,image/webp,image/gif">
                         <div class="or-divider">&mdash; OR &mdash;</div>
-                        <input id="logoUrlInput" type="text" name="logo_url" value="<%= business && business.logo_url ? business.logo_url : '' %>" placeholder="Paste Logo URL (https://...)" maxlength="255">
+                        <input id="logoUrlInput" type="text" name="logo_url" value="<%= business && business.logo_url && !business.logo_url.startsWith('data:') ? business.logo_url : '' %>" placeholder="Paste Logo URL (https://...)" maxlength="255">
                         <% if (business && business.logo_url) { %>
                             <label class="checkbox-row">
                                 <input type="checkbox" id="removeLogoCheck" name="remove_logo" value="1">
@@ -66,13 +64,11 @@
                     <!-- Stamp Upload OR URL OR Auto Round Stamp -->
                     <div class="branding-card">
                         <h3><i class="fa-solid fa-stamp text-blue"></i> Business Stamp</h3>
-                        <div class="asset-preview-box" id="stampPreviewBox"></div>
-                        <% if (!vercelDeployment) { %>
-                            <label for="stampFileInput" class="muted-text">Upload Stamp Image (PNG, JPG, WEBP, GIF &le; 2MB)</label>
-                            <input id="stampFileInput" type="file" name="stamp_file" accept="image/png,image/jpeg,image/webp,image/gif">
-                        <% } %>
+                        <div class="asset-preview-box" id="stampPreviewBox" data-existing-src="<%= business && business.stamp_url ? business.stamp_url : '' %>"></div>
+                        <label for="stampFileInput" class="muted-text">Upload Stamp Image (PNG, JPG, WEBP, GIF &le; <%= vercelDeployment ? '500 KB' : '2 MB' %>)</label>
+                        <input id="stampFileInput" type="file" name="stamp_file" accept="image/png,image/jpeg,image/webp,image/gif">
                         <div class="or-divider">&mdash; OR &mdash;</div>
-                        <input id="stampUrlInput" type="text" name="stamp_url" value="<%= business && business.stamp_url ? business.stamp_url : '' %>" placeholder="Paste Stamp Image URL (https://...)" maxlength="255">
+                        <input id="stampUrlInput" type="text" name="stamp_url" value="<%= business && business.stamp_url && !business.stamp_url.startsWith('data:') ? business.stamp_url : '' %>" placeholder="Paste Stamp Image URL (https://...)" maxlength="255">
                         <% if (business && business.stamp_url) { %>
                             <label class="checkbox-row">
                                 <input type="checkbox" id="removeStampCheck" name="remove_stamp" value="1">
